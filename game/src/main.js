@@ -111,14 +111,15 @@
     const explorer = state.explorer;
     if (explorer.invulnerableFor > 0 || state.screen !== 'playing') return false;
     explorer.hearts--;
-    explorer.invulnerableFor = 2.0;
+    explorer.invulnerableFor = 2.5;
     explorer.score = Math.max(0, explorer.score - 75);
     if (explorer.hearts <= 0) {
       state.screen = 'gameover';
       audio.sounds.lose();
       setHint(reason + ' — the deep keeps you this time');
     } else {
-      setHint(reason + ' — ' + explorer.hearts + ' hearts left. Wrong turns cost!');
+      setHint(reason + ' — ' + (explorer.hearts === 1
+        ? '1 heart' : explorer.hearts + ' hearts') + ' left. Wrong turns cost!');
     }
     return true;
   }
@@ -153,9 +154,10 @@
     state.clearedLevels.add(state.levelIndex);
     state.screen = 'complete';
     state.clickPath = [];
+    state.exitDistance = 0;
     audio.sounds.win();
     E.entities.confettiRain(state.particleField, state.maze.cols, state.maze.rows,
-      ['#ffd23f', '#147d74', '#e63950', '#2563c9', '#ffb703'], 130);
+      ['#ffd23f', '#147d74', '#e63950', '#2563c9', '#ffb703'], 200);
     E.entities.burstParticles(state.particleField, state.maze.exit.x, state.maze.exit.y,
       ['#ffd23f', '#fff3c4', '#ffb703'], 42, 3);
   }
@@ -271,7 +273,7 @@
       else E.entities.updateSentryPatrol(sentry, delta);
       if (E.entities.sentryTouchesExplorer(sentry, explorer) &&
           explorer.invulnerableFor <= 0 && !(sentry.stunnedFor > 0)) {
-        sentry.stunnedFor = 2.5; // the sentry reels — a fair chance to slip past
+        sentry.stunnedFor = 3.2; // the sentry reels — a fair chance to slip past
         audio.sounds.hurt();
         E.entities.burstParticles(state.particleField, explorer.x, explorer.y,
           ['#e63950', '#3a2b4f', '#ffffff'], 18, 2);
@@ -314,6 +316,12 @@
     for (let i = state.buttons.length - 1; i >= 0; i--) {
       const b = state.buttons[i];
       if (point.x >= b.x && point.x <= b.x + b.w && point.y >= b.y && point.y <= b.y + b.h) {
+        // Under an overlay, the side panel is scenery: only the overlay's
+        // own buttons (and mute/pause) answer. Level select stays live on
+        // the title screen and during play.
+        const overlayUp = state.screen !== 'playing' && state.screen !== 'title';
+        if (overlayUp && (b.id.startsWith('level-') || b.id === 'minimap' ||
+            b.id === 'map')) return;
         handleButton(b.id);
         return;
       }
@@ -336,7 +344,9 @@
       return;
     }
     state.clickPath = route;
-    setHint('Pathfinding to your click — ' + route.length + ' steps', 1.8);
+    setHint(route.length === 0 ? 'You are already standing there'
+      : 'Pathfinding to your click — ' + route.length +
+        (route.length === 1 ? ' step' : ' steps'), 1.8);
   }
   const input = E.input.createInputControls(canvas, {
     onDirectionIntent() { audio.unlock(); audio.startAmbientMusic(); },
@@ -356,6 +366,9 @@
       else if (state.screen === 'campaign') handleButton('menu');
     },
     onSelectLevel(index) { startLevel(index); audio.startAmbientMusic(); },
+    onWindowBlur() {
+      if (state.screen === 'playing' && !state.showBigMap) state.screen = 'paused';
+    },
     onCanvasClick: handleCanvasClick,
   });
   function drawFrame() {
@@ -385,6 +398,11 @@
   // --- deterministic screenshot staging: real gameplay states, seeded -------
   function stageWalkAlongSolution(fraction) {
     const explorer = state.explorer;
+    // The staged explorer found a torch early, so the reveal circle was
+    // wide for the whole walk — the filled map matches the walk shown.
+    explorer.torchLevel = 1;
+    const stagedTorch = state.maze.items.find((i) => i.kind === 'torch');
+    if (stagedTorch) stagedTorch.taken = true;
     const allKeys = new Set(state.maze.doors.map((d) => d.colorId));
     const route = E.path.findPath(state.maze, state.maze.start, state.maze.exit, allKeys);
     const walkCount = Math.floor(route.length * fraction);
@@ -467,12 +485,13 @@
       setHint('Heart of Emberdeep — 6 sentries patrol, 3 locked doors, every wrong turn costs', 99);
     } else if (shot === 3) {
       startLevel(3);
-      stageWalkAlongSolution(0.5);
-      state.elapsedSeconds = 112;
+      stageWalkAlongSolution(0.65);
+      state.elapsedSeconds = 132;
       state.explorer.hearts = 4;
-      state.explorer.score += 820;
+      state.explorer.score += 940;
       state.showBigMap = true;
-      setHint('The map fills in as you walk', 99);
+      setHint('The map fills in as you walk — ' +
+        E.minimap.exploredPercent(state) + '% explored', 99);
     } else if (shot === 4) {
       startLevel(2);
       stageWalkAlongSolution(0.999);
@@ -488,11 +507,11 @@
       const rng = E.random.createSeededRandom(20261212);
       state.particleField.particles = [];
       const colors = ['#ffd23f', '#147d74', '#e63950', '#2563c9', '#ffb703'];
-      for (let i = 0; i < 150; i++) {
+      for (let i = 0; i < 260; i++) {
         state.particleField.particles.push({
           x: rng.nextFloat() * state.maze.cols, y: rng.nextFloat() * state.maze.rows,
           vx: 0, vy: 0, life: 9, age: rng.nextFloat() * 2,
-          size: 0.1 + rng.nextFloat() * 0.1, color: colors[i % colors.length],
+          size: 0.13 + rng.nextFloat() * 0.13, color: colors[i % colors.length],
           spin: rng.nextFloat() * 6.28, confetti: true });
       }
       setHint('Grade S — under par, 11 gems, 4 hearts to spare', 99);

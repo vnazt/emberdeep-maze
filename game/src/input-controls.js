@@ -28,6 +28,12 @@
       const direction = KEY_TO_DIRECTION[event.code];
       if (direction) releaseDirection(direction);
     });
+    // Losing focus must not leave a direction stuck down (the keyup would
+    // never arrive): clear held keys and let the game auto-pause.
+    window.addEventListener('blur', () => {
+      heldDirections.length = 0;
+      if (handlers.onWindowBlur) handlers.onWindowBlur();
+    });
     function canvasPoint(event) {
       const rect = canvas.getBoundingClientRect();
       return { x: (event.clientX - rect.left) * canvas.width / rect.width,

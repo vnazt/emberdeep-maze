@@ -178,12 +178,29 @@
     scatter('boots', definition.boots, false);
     scatter('heart', definition.hearts, true);
     // Spikes punish greedy detours, never the one honest route: they are
-    // kept off the solution path so damage is always a choice, not a tax.
+    // kept off the solution path AND off every mandatory key leg (start to
+    // each key in door order, then the exit), so damage is always a choice
+    // the player made, never a tax on the only way through.
+    const mandatoryCells = new Set(maze.solutionCells);
+    {
+      const held = new Set();
+      let pos = maze.start;
+      for (const door of maze.doors) {
+        const keyItem = items.find((i) => i.kind === 'key' && i.colorId === door.colorId);
+        if (!keyItem) continue;
+        const leg = pathApi.findPath(maze, pos, keyItem, held) || [];
+        leg.forEach((c) => mandatoryCells.add(c.x + ',' + c.y));
+        held.add(door.colorId);
+        pos = keyItem;
+      }
+      (pathApi.findPath(maze, pos, maze.exit, held) || [])
+        .forEach((c) => mandatoryCells.add(c.x + ',' + c.y));
+    }
     let trapsPlaced = 0;
     for (const cell of farCells) {
       if (trapsPlaced >= definition.traps) break;
       const key = cell.x + ',' + cell.y;
-      if (usedCells.has(key) || maze.solutionCells.has(key)) continue;
+      if (usedCells.has(key) || mandatoryCells.has(key)) continue;
       usedCells.add(key);
       items.push({ kind: 'trap', x: cell.x, y: cell.y, taken: false });
       trapsPlaced++;
@@ -215,7 +232,8 @@
       if (!route || route.length < 5) continue;
       sentries.push({ home: { x: home.x, y: home.y }, route,
         routeIndex: rng.nextInt(0, route.length), direction: 1,
-        x: home.x, y: home.y, speed: 1.22 + rng.nextFloat() * 0.38 + sentries.length * 0.05,
+        x: home.x, y: home.y, speed: 1.02 + rng.nextFloat() * 0.3 + sentries.length * 0.04,
+        waitFor: 0, stunnedFor: 0,
         phase: rng.nextFloat() * Math.PI * 2 });
       const at = route[sentries[sentries.length - 1].routeIndex];
       sentries[sentries.length - 1].x = at.x;

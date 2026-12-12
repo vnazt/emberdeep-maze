@@ -3,6 +3,9 @@
    minimap, exit compass and tools, and every overlay screen. */
 (function (root) {
   const world = () => root.EMBER.renderWorld;
+  function pluralSteps(count) {
+    return count + (count === 1 ? ' step' : ' steps');
+  }
   function formatRunTime(seconds) {
     const whole = Math.floor(seconds);
     const m = Math.floor(whole / 60), s = whole % 60;
@@ -99,7 +102,7 @@
     const x = side.x + 18;
     ctx.textAlign = 'left';
     ctx.fillStyle = '#173f3a';
-    ctx.font = 'bold 21px Georgia, serif';
+    ctx.font = 'bold 19px Georgia, serif';
     ctx.fillText('MAP — FILLS AS YOU WALK', x, side.y + 32);
     const mapRect = { x, y: side.y + 44, w: side.w - 36, h: 192 };
     state.minimapRect = mapRect;
@@ -121,8 +124,9 @@
     ctx.fillStyle = '#5c3d02';
     const dist = state.exitDistance;
     ctx.fillText(dist === null || dist === undefined
-      ? 'Find a key to open the way'
-      : dist + ' steps to the gold portal', x + 96, rowY + 44);
+      ? 'A locked door bars the way'
+      : dist === 0 ? 'At the gold portal!'
+      : pluralSteps(dist) + ' to the gold portal', x + 96, rowY + 44);
     ctx.fillText('Par ' + formatRunTime(state.definition.parSeconds) +
       ' · grade S pace', x + 96, rowY + 68);
     // tools that change the route
@@ -136,14 +140,14 @@
     for (const color of root.EMBER.levels.DOOR_COLORS) {
       const held = explorer.keys.has(color.id);
       ctx.globalAlpha = held ? 1 : 0.28;
-      world().drawKey(ctx, tx + 20, toolsY + 34, 40, color, state.timeSeconds);
+      world().drawKey(ctx, tx + 16, toolsY + 34, 32, color, state.timeSeconds);
       ctx.globalAlpha = 1;
-      tx += 46;
+      tx += 38;
     }
     ctx.textAlign = 'left';
     ctx.fillStyle = '#5c3d02';
     ctx.font = 'bold 17px Georgia, serif';
-    ctx.fillText('Keys open doors', tx + 2, toolsY + 42);
+    ctx.fillText('Keys open doors', tx + 8, toolsY + 42);
     world().drawItem(ctx, { kind: 'charge' }, x + 20, toolsY + 80, 42, state.timeSeconds);
     ctx.textAlign = 'left';
     ctx.fillText('Wall charges ×' + explorer.charges + ' — SPACE blasts', x + 48, toolsY + 88);
@@ -164,7 +168,7 @@
     ctx.font = 'bold 17px Georgia, serif';
     ctx.fillText('DEPTH', x, levelY + 26);
     for (let i = 0; i < 6; i++) {
-      const bx = x + 66 + i * 40;
+      const bx = x + 62 + i * 38;
       const current = i === state.levelIndex;
       const cleared = state.clearedLevels.has(i);
       ctx.fillStyle = current ? '#147d74' : (cleared ? '#ffd23f' : '#efe0ba');
@@ -189,7 +193,7 @@
       640, 787);
   }
   function overlayPanel(ctx, w, h) {
-    ctx.fillStyle = 'rgba(14,43,39,0.62)';
+    ctx.fillStyle = 'rgba(14,43,39,0.48)';
     ctx.fillRect(0, 0, 1280, 800);
     const x = (1280 - w) / 2, y = (800 - h) / 2;
     panel(ctx, x, y, w, h);
@@ -231,35 +235,36 @@
   }
   function drawLevelComplete(ctx, state) {
     const result = state.result;
-    const { y } = overlayPanel(ctx, 760, 500);
+    const { y } = overlayPanel(ctx, 700, 462);
     ctx.textAlign = 'center';
     ctx.fillStyle = '#b5760a';
-    ctx.font = 'bold 52px Georgia, serif';
-    ctx.fillText('★ LEVEL COMPLETE ★', 640, y + 84);
+    ctx.font = 'bold 48px Georgia, serif';
+    ctx.fillText('★ LEVEL COMPLETE ★', 640, y + 74);
     ctx.fillStyle = '#5c3d02';
-    ctx.font = 'italic 23px Georgia, serif';
-    ctx.fillText(state.definition.name + ' cleared — the portal sings', 640, y + 124);
+    ctx.font = 'italic 22px Georgia, serif';
+    ctx.fillText(state.definition.name + ' cleared — the portal sings', 640, y + 110);
     // grade medallion
     ctx.fillStyle = '#ffb703';
-    ctx.beginPath(); ctx.arc(640, y + 208, 52, 0, 6.29); ctx.fill();
+    ctx.beginPath(); ctx.arc(640, y + 182, 46, 0, 6.29); ctx.fill();
     ctx.strokeStyle = '#8a5c05'; ctx.lineWidth = 4; ctx.stroke();
     ctx.fillStyle = '#5c3d02';
-    ctx.font = 'bold 62px Georgia, serif';
-    ctx.fillText(result.grade, 640, y + 230);
-    ctx.font = 'bold 15px Georgia, serif';
-    ctx.fillText('GRADE', 640, y + 282);
-    resultStat(ctx, 380, y + 330, 'TIME', formatRunTime(result.seconds));
-    resultStat(ctx, 540, y + 330, 'STEPS', String(result.steps));
-    resultStat(ctx, 700, y + 330, 'GEMS', result.gems + '/' + result.gemTotal);
-    resultStat(ctx, 860, y + 330, 'SCORE', String(result.score));
+    ctx.font = 'bold 56px Georgia, serif';
+    ctx.fillText(result.grade, 640, y + 202);
+    ctx.font = 'bold 14px Georgia, serif';
+    ctx.fillText('GRADE', 640, y + 248);
+    resultStat(ctx, 400, y + 292, 'TIME', formatRunTime(result.seconds));
+    resultStat(ctx, 550, y + 292, 'STEPS', String(result.steps));
+    resultStat(ctx, 700, y + 292, 'GEMS', result.gems + '/' + result.gemTotal);
+    resultStat(ctx, 850, y + 292, 'SCORE', String(result.score));
     ctx.fillStyle = '#7a5a20';
     ctx.font = '18px Georgia, serif';
-    ctx.fillText('Map explored ' + result.explored + '% · hearts left ' +
-      result.hearts + ' · par ' + formatRunTime(state.definition.parSeconds), 640, y + 408);
+    ctx.fillText('Map explored ' + result.explored + '% · ' +
+      (result.hearts === 1 ? '1 heart' : result.hearts + ' hearts') +
+      ' left · par ' + formatRunTime(state.definition.parSeconds), 640, y + 366);
     const last = state.levelIndex >= 5;
-    drawButton(ctx, state, last ? 'campaign' : 'next', 640 - 300, y + 428, 280, 54,
+    drawButton(ctx, state, last ? 'campaign' : 'next', 640 - 290, y + 388, 272, 54,
       last ? '★ CLAIM THE HEART' : 'NEXT DEPTH  ▶', true);
-    drawButton(ctx, state, 'replay', 640 + 20, y + 428, 280, 54, 'REPLAY LEVEL', false);
+    drawButton(ctx, state, 'replay', 640 + 18, y + 388, 272, 54, 'REPLAY LEVEL', false);
   }
   function drawGameOver(ctx, state) {
     const { y } = overlayPanel(ctx, 680, 420);
@@ -285,7 +290,10 @@
     ctx.fillText('★ HEART OF EMBERDEEP ★', 640, y + 92);
     ctx.fillStyle = '#5c3d02';
     ctx.font = '23px Georgia, serif';
-    ctx.fillText('You walked every sunken hall and came back with the ember.', 640, y + 142);
+    ctx.fillText(state.clearedLevels.size >= 6
+      ? 'You walked every sunken hall and came back with the ember.'
+      : 'The deepest hall is yours — ' + state.clearedLevels.size +
+        ' of 6 depths cleared so far.', 640, y + 142);
     resultStat(ctx, 430, y + 210, 'CAMPAIGN SCORE', String(state.campaignScore));
     resultStat(ctx, 640, y + 210, 'DEPTHS CLEARED', state.clearedLevels.size + '/6');
     resultStat(ctx, 850, y + 210, 'FINAL GRADE', state.result ? state.result.grade : 'S');

@@ -37,6 +37,13 @@
   // Sentries walk their patrol route and turn around at each end.
   function updateSentryPatrol(sentry, deltaSeconds) {
     if (!sentry.route.length) return;
+    // A breath at each end of the patrol: the turn-around is a readable
+    // window to slip past, not a coin flip.
+    if (sentry.waitFor > 0) {
+      sentry.waitFor -= deltaSeconds;
+      sentry.phase += deltaSeconds * 3;
+      return;
+    }
     const target = sentry.route[sentry.routeIndex];
     const dx = target.x - sentry.x, dy = target.y - sentry.y;
     const distance = Math.hypot(dx, dy);
@@ -46,8 +53,10 @@
       sentry.routeIndex += sentry.direction;
       if (sentry.routeIndex >= sentry.route.length) {
         sentry.direction = -1; sentry.routeIndex = sentry.route.length - 2;
+        sentry.waitFor = 0.5;
       } else if (sentry.routeIndex < 0) {
         sentry.direction = 1; sentry.routeIndex = Math.min(1, sentry.route.length - 1);
+        sentry.waitFor = 0.5;
       }
     } else {
       sentry.x += (dx / distance) * travel;
@@ -57,7 +66,7 @@
     sentry.phase += deltaSeconds * 6;
   }
   function sentryTouchesExplorer(sentry, explorer) {
-    return Math.hypot(sentry.x - explorer.x, sentry.y - explorer.y) < 0.44;
+    return Math.hypot(sentry.x - explorer.x, sentry.y - explorer.y) < 0.4;
   }
   // --- particles: gem sparkles, wall-charge rubble, finish confetti ---------
   function createParticleField() { return { particles: [], texts: [] }; }

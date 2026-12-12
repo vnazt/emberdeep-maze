@@ -219,7 +219,7 @@
     }
     ctx.fillStyle = '#fff3c4';
     ctx.beginPath(); ctx.arc(c.x, c.y, s * 0.15, 0, 6.29); ctx.fill();
-    const labelSize = Math.max(12, s * 0.36);
+    const labelSize = Math.max(14, s * 0.42);
     ctx.font = 'bold ' + labelSize + 'px Georgia, serif';
     ctx.textAlign = 'center';
     const labelW = ctx.measureText('EXIT').width + 14;
@@ -232,21 +232,39 @@
   }
   function drawExplorer(ctx, state, geo, time) {
     const explorer = state.explorer;
-    if (explorer.invulnerableFor > 0 && Math.floor(time * 10) % 2 === 0) return;
     const c = cellCenter(geo, explorer.x, explorer.y);
-    const s = geo.cell;
+    const s = geo.cell * 1.18; // a touch larger than a cell: findable at a glance
+    // Pulsing gold ring + white halo under the explorer, drawn even while the
+    // hurt-blink hides the body, so the player never melts into the floor.
+    const pulse = 1 + Math.sin(time * 4.2) * 0.1;
+    ctx.fillStyle = 'rgba(255,210,63,0.4)';
+    ctx.beginPath(); ctx.ellipse(c.x, c.y + s * 0.34, s * 0.52 * pulse, s * 0.24 * pulse, 0, 0, 6.29); ctx.fill();
+    ctx.strokeStyle = '#ffb703'; ctx.lineWidth = Math.max(2.5, s * 0.07);
+    ctx.beginPath(); ctx.ellipse(c.x, c.y + s * 0.34, s * 0.5 * pulse, s * 0.23 * pulse, 0, 0, 6.29); ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,248,230,0.95)'; ctx.lineWidth = Math.max(1.5, s * 0.04);
+    ctx.beginPath(); ctx.ellipse(c.x, c.y + s * 0.34, s * 0.42 * pulse, s * 0.19 * pulse, 0, 0, 6.29); ctx.stroke();
+    // Bouncing chevron above the hat: "you are here", readable at thumbnail size.
+    const chevY = c.y - s * 0.92 + Math.sin(time * 4.2) * s * 0.06;
+    ctx.fillStyle = '#ffb703';
+    ctx.beginPath();
+    ctx.moveTo(c.x - s * 0.2, chevY); ctx.lineTo(c.x + s * 0.2, chevY);
+    ctx.lineTo(c.x, chevY + s * 0.24); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = '#8a5c05'; ctx.lineWidth = Math.max(1.5, s * 0.035); ctx.stroke();
+    if (explorer.invulnerableFor > 0 && Math.floor(time * 10) % 2 === 0) return;
     const bob = explorer.moving ? Math.abs(Math.sin(explorer.walkPhase * 3)) * s * 0.07 : 0;
     ctx.fillStyle = 'rgba(60,40,10,0.3)';
     ctx.beginPath(); ctx.ellipse(c.x, c.y + s * 0.36, s * 0.3, s * 0.12, 0, 0, 6.29); ctx.fill();
-    // teal cloak
-    ctx.fillStyle = '#147d74';
+    // crimson cloak — deliberately unlike the teal walls, so the hero pops
+    ctx.fillStyle = '#c62f45';
     ctx.beginPath();
     ctx.moveTo(c.x, c.y - s * 0.34 - bob);
     ctx.quadraticCurveTo(c.x + s * 0.36, c.y + s * 0.05 - bob, c.x + s * 0.3, c.y + s * 0.38);
     ctx.lineTo(c.x - s * 0.3, c.y + s * 0.38);
     ctx.quadraticCurveTo(c.x - s * 0.36, c.y + s * 0.05 - bob, c.x, c.y - s * 0.34 - bob);
     ctx.fill();
-    ctx.fillStyle = '#0d5c55';
+    ctx.strokeStyle = 'rgba(255,248,230,0.9)'; ctx.lineWidth = Math.max(1.5, s * 0.045);
+    ctx.stroke();
+    ctx.fillStyle = '#7e1a2c';
     ctx.fillRect(c.x - s * 0.3, c.y + s * 0.24, s * 0.6, s * 0.09);
     // face + explorer hat
     ctx.fillStyle = '#f2c48d';
@@ -272,6 +290,15 @@
     const c = cellCenter(geo, sentry.x, sentry.y);
     const s = geo.cell;
     const bob = Math.abs(Math.sin(sentry.phase)) * s * 0.05;
+    // Telegraph: a dashed danger ring shows the catch radius before it bites.
+    if (!(sentry.stunnedFor > 0)) {
+      ctx.strokeStyle = 'rgba(230,57,80,0.55)';
+      ctx.lineWidth = Math.max(1.8, s * 0.05);
+      ctx.setLineDash([s * 0.14, s * 0.1]);
+      ctx.lineDashOffset = -time * s * 0.7;
+      ctx.beginPath(); ctx.arc(c.x, c.y, s * 0.52, 0, 6.29); ctx.stroke();
+      ctx.setLineDash([]);
+    }
     ctx.fillStyle = 'rgba(60,40,10,0.3)';
     ctx.beginPath(); ctx.ellipse(c.x, c.y + s * 0.36, s * 0.29, s * 0.11, 0, 0, 6.29); ctx.fill();
     ctx.fillStyle = '#3a2b4f';
@@ -349,17 +376,19 @@
     ctx.fillRect(rect.x, rect.y, rect.w, rect.h);
     drawFloorTiles(ctx, state, geo);
     drawClickPath(ctx, state, geo);
-    // start marker
+    drawStoneWalls(ctx, state, geo);
+    // start marker, over the walls so IN stays readable in its corner
     const startC = cellCenter(geo, state.maze.start.x, state.maze.start.y);
-    ctx.fillStyle = 'rgba(20,125,116,0.85)';
-    ctx.beginPath(); ctx.arc(startC.x, startC.y, geo.cell * 0.3, 0, 6.29); ctx.fill();
+    ctx.fillStyle = 'rgba(20,125,116,0.92)';
+    ctx.beginPath(); ctx.arc(startC.x, startC.y, geo.cell * 0.32, 0, 6.29); ctx.fill();
+    ctx.strokeStyle = '#fff8e6'; ctx.lineWidth = 2; ctx.stroke();
     ctx.fillStyle = '#fff8e6';
     ctx.font = 'bold ' + Math.max(10, geo.cell * 0.32) + 'px Georgia, serif';
     ctx.textAlign = 'center';
     ctx.fillText('IN', startC.x, startC.y + geo.cell * 0.12);
+    // Loot and the EXIT label sit OVER the walls: never clipped by stone.
     drawItems(ctx, state, geo, time);
     drawExitPortal(ctx, state, geo, time);
-    drawStoneWalls(ctx, state, geo);
     drawLockedDoors(ctx, state, geo, time);
     for (const sentry of state.maze.sentries) {
       const cellKey = Math.round(sentry.x) + ',' + Math.round(sentry.y);
